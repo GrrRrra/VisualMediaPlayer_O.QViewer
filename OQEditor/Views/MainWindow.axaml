@@ -44,418 +44,606 @@
       <Setter Property="Padding" Value="14,6" />
       <Setter Property="FontSize" Value="12" />
     </Style>
+    <Style Selector="Button.ghost-btn">
+      <Setter Property="Background" Value="#1E222E" />
+      <Setter Property="Foreground" Value="#CBD5E1" />
+      <Setter Property="BorderBrush" Value="#334155" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
   </Window.Styles>
 
-  <Grid RowDefinitions="50,*,4,296,28" Background="#0D0E12">
+  <Grid Background="#0D0E12">
 
-    <!-- 1. 상단 CapCut 스타일 헤더바 -->
-    <Border Grid.Row="0" Background="#14161C" BorderBrush="#232630" BorderThickness="0,0,0,1" Padding="16,0">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Border CornerRadius="7" Padding="9,4">
-            <Border.Background>
-              <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Offset="0" Color="#00C4CC" />
-                <GradientStop Offset="1" Color="#2563EB" />
-              </LinearGradientBrush>
-            </Border.Background>
-            <TextBlock Text="O.Q" FontWeight="ExtraBold" FontSize="13" Foreground="White" LetterSpacing="0.8" />
-          </Border>
-          <StackPanel VerticalAlignment="Center" Spacing="0">
-            <TextBlock Text="O.Q Video Studio" FontWeight="Bold" FontSize="14" Foreground="#F1F5F9" />
-            <TextBlock Text="Cross-Platform Nonlinear Editor" FontSize="10" Foreground="#7A8296" />
-          </StackPanel>
-        </StackPanel>
+    <!-- ================================================================ -->
+    <!-- A. 메인 에디터 워크스페이스 (로그인 또는 게스트 진입 후 표시)        -->
+    <!-- ================================================================ -->
+    <Grid RowDefinitions="50,*,4,296,28" IsVisible="{Binding IsAuthenticated}">
 
-        <!-- 중앙 프로젝트/현재 파일 배지 -->
-        <Border Grid.Column="1"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Background="#1B1E27"
-                BorderBrush="#292D3A"
-                BorderThickness="1"
-                CornerRadius="14"
-                Padding="14,4"
-                MaxWidth="460">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Ellipse Width="7" Height="7" Fill="#00C4CC" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding CurrentMediaName}"
-                       Foreground="#CBD5E1"
-                       FontSize="12"
-                       TextTrimming="CharacterEllipsis" />
-          </StackPanel>
-        </Border>
-
-        <!-- 우측 액션 버튼 -->
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Content="+ 미디어 가져오기" Click="OnImportMediaClick" Classes="tool-btn" />
-          <Button Content="MP3 추출" Click="OnExportAudioClick" Classes="tool-btn" IsEnabled="{Binding !IsBusy}" />
-          <Button Content="내보내기" Click="OnExportVideoClick" Classes="accent-btn" IsEnabled="{Binding !IsBusy}" />
-        </StackPanel>
-      </Grid>
-    </Border>
-
-    <!-- 2. 상단 워크스페이스 (미디어 풀 | 스플리터 | 프리뷰 | 스플리터 | 인스펙터) -->
-    <Grid Grid.Row="1" ColumnDefinitions="280,4,*,4,300">
-
-      <!-- 좌측: 미디어 풀 & 즐겨찾기 -->
-      <Border Grid.Column="0" Background="#14161C" BorderBrush="#232630" BorderThickness="0,0,0,1">
-        <Grid RowDefinitions="42,*,Auto">
-          <Border Grid.Row="0" Padding="14,0" BorderBrush="#21242E" BorderThickness="0,0,0,1">
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <TextBlock Text="미디어" FontWeight="SemiBold" FontSize="13" Foreground="#F1F5F9" />
-                <Border Background="#232735" CornerRadius="8" Padding="6,1">
-                  <TextBlock Text="{Binding MediaPool.Count}" FontSize="11" Foreground="#00C4CC" FontWeight="SemiBold" />
-                </Border>
-              </StackPanel>
-              <Button Grid.Column="1" Content="+ 자막" Command="{Binding AddTextClipCommand}" Classes="tool-btn" Padding="8,3" FontSize="11" />
-            </Grid>
-          </Border>
-
-          <ListBox Grid.Row="1"
-                   ItemsSource="{Binding MediaPool}"
-                   SelectedItem="{Binding SelectedAsset}"
-                   Background="Transparent"
-                   Padding="10">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="models:MediaAsset">
-                <Border Background="#1B1E27" BorderBrush="#262A36" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,0,6">
-                  <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-                    <Border Grid.RowSpan="2" Grid.Column="0" Background="#242938" CornerRadius="6" Width="44" Height="36" Margin="0,0,10,0">
-                      <TextBlock Text="{Binding ExtensionBadge}" FontSize="10" FontWeight="Bold" Foreground="#00C4CC"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Name}" FontSize="12" FontWeight="Medium" Foreground="#E2E8F0"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DurationText}" FontFamily="Consolas" FontSize="11" Foreground="#7A8296" />
-
-                    <StackPanel Grid.RowSpan="2" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                      <Button Content="▶"
-                              ToolTip.Tip="프리뷰 재생"
-                              Classes="tool-btn"
-                              Padding="7,3" FontSize="10"
-                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LoadAssetIntoPreviewCommand}"
-                              CommandParameter="{Binding}" />
-                      <Button Content="+"
-                              ToolTip.Tip="타임라인에 추가"
-                              Classes="tool-btn"
-                              Padding="7,3" FontSize="11"
-                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).AddAssetToTimelineCommand}"
-                              CommandParameter="{Binding}" />
-                    </StackPanel>
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-
-          <Border Grid.Row="2" Padding="10" Background="#12141A" BorderBrush="#21242E" BorderThickness="0,1,0,0">
-            <TextBlock Text="영상·오디오 파일을 드래그 앤 드롭하여 가져오기" FontSize="11" Foreground="#6B7280" HorizontalAlignment="Center" />
-          </Border>
-        </Grid>
-      </Border>
-
-      <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
-
-      <!-- 중앙: 프리뷰 모니터 + 트랜스포트 컨트롤바 -->
-      <Grid Grid.Column="2" RowDefinitions="*,Auto" Background="#0D0E12">
-        <Border Grid.Row="0" Margin="14,12,14,10" CornerRadius="10" ClipToBounds="True" Background="#060709" BorderBrush="#242733" BorderThickness="1">
-          <Grid>
-            <vlc:VideoView x:Name="PreviewVideoView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
-
-            <!-- 미디어 미로드 시 빈 상태 가이드 -->
-            <StackPanel HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Spacing="10"
-                        IsVisible="{Binding !HasMedia}"
-                        IsHitTestVisible="False">
-              <Border Width="54" Height="54" CornerRadius="27" Background="#171A23" BorderBrush="#2A2F3D" BorderThickness="1" HorizontalAlignment="Center">
-                <TextBlock Text="▶" FontSize="20" Foreground="#00C4CC" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0" />
-              </Border>
-              <TextBlock Text="프리뷰 모니터" FontSize="14" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Center" />
-              <TextBlock Text="영상 파일을 드래그하거나 상단 '+ 미디어 가져오기'를 클릭하세요" FontSize="12" Foreground="#64748B" HorizontalAlignment="Center" />
-            </StackPanel>
-          </Grid>
-        </Border>
-
-        <!-- 트랜스포트 컨트롤바 -->
-        <Border Grid.Row="1" Background="#14161C" BorderBrush="#232630" BorderThickness="0,1,0,0" Padding="16,8">
-          <Grid RowDefinitions="Auto,Auto">
-            <!-- 시크바 + 타임코드 -->
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
-              <Border Grid.Column="0" Background="#1B1E27" CornerRadius="4" Padding="8,2">
-                <TextBlock Text="{Binding CurrentTimeText}" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold" Foreground="#00C4CC" VerticalAlignment="Center" />
-              </Border>
-              <Slider Grid.Column="1"
-                      x:Name="SeekSlider"
-                      Minimum="0"
-                      Maximum="{Binding TotalDurationSeconds}"
-                      Value="{Binding CurrentTimeSeconds, Mode=OneWay}"
-                      Margin="12,0"
-                      PointerReleased="OnSeekSliderPointerReleased" />
-              <Border Grid.Column="2" Background="#1B1E27" CornerRadius="4" Padding="8,2">
-                <TextBlock Text="{Binding TotalDurationText}" FontFamily="Consolas" FontSize="12" Foreground="#8B92A5" VerticalAlignment="Center" />
-              </Border>
-            </Grid>
-
-            <!-- 배속 / 재생 제어 / 볼륨 -->
-            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*">
-              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <TextBlock Text="속도" FontSize="11" Foreground="#7A8296" VerticalAlignment="Center" />
-                <ComboBox ItemsSource="{Binding PlaybackSpeeds}" SelectedItem="{Binding PlaybackSpeed}" Width="76" />
-              </StackPanel>
-
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                <Button Content="⏪ -5s" Command="{Binding SkipBackwardCommand}" Classes="tool-btn" />
-                <Button Content="{Binding PlayPauseButtonText}" Command="{Binding TogglePlayPauseCommand}" Classes="accent-btn" Padding="18,5" />
-                <Button Content="⏹ 정지" Command="{Binding StopCommand}" Classes="tool-btn" />
-                <Button Content="+5s ⏩" Command="{Binding SkipForwardCommand}" Classes="tool-btn" />
-              </StackPanel>
-
-              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Button Content="{Binding MuteButtonText}" Command="{Binding ToggleMuteCommand}" Classes="tool-btn" Padding="8,4" />
-                <Slider Minimum="0" Maximum="100" Value="{Binding Volume}" Width="96" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Volume}" Width="28" FontFamily="Consolas" FontSize="11" Foreground="#8B92A5" VerticalAlignment="Center" TextAlignment="Right" />
-              </StackPanel>
-            </Grid>
-          </Grid>
-        </Border>
-      </Grid>
-
-      <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
-
-      <!-- 우측: 속성 인스펙터 -->
-      <Border Grid.Column="4" Background="#14161C" BorderBrush="#232630" BorderThickness="0,0,0,1">
-        <Grid RowDefinitions="42,*">
-          <Border Grid.Row="0" Padding="14,0" BorderBrush="#21242E" BorderThickness="0,0,0,1">
-            <TextBlock Text="속성 인스펙터" FontWeight="SemiBold" FontSize="13" Foreground="#F1F5F9" VerticalAlignment="Center" />
-          </Border>
-
-          <ScrollViewer Grid.Row="1" Padding="14">
-            <StackPanel Spacing="12">
-              <Border Background="#1B1E27" CornerRadius="8" Padding="14" IsVisible="{Binding !HasSelectedClip}">
-                <TextBlock Text="타임라인에서 클립을 선택하면 트림 구간, 시작 위치, 자막 속성을 편집할 수 있습니다."
-                           TextWrapping="Wrap"
-                           Foreground="#7A8296"
-                           FontSize="12"
-                           LineHeight="19" />
-              </Border>
-
-              <StackPanel Spacing="10" IsVisible="{Binding HasSelectedClip}">
-                <Border Background="#1B1E27" BorderBrush="#262A36" BorderThickness="1" CornerRadius="8" Padding="12">
-                  <StackPanel Spacing="8">
-                    <TextBlock Text="기본 정보" FontSize="11" FontWeight="Bold" Foreground="#00C4CC" />
-                    <TextBlock Text="클립 이름" FontSize="11" Foreground="#8B92A5" />
-                    <TextBox Text="{Binding SelectedClip.Name}" />
-                  </StackPanel>
-                </Border>
-
-                <Border Background="#1B1E27" BorderBrush="#262A36" BorderThickness="1" CornerRadius="8" Padding="12">
-                  <StackPanel Spacing="8">
-                    <TextBlock Text="타임라인 &amp; 트림" FontSize="11" FontWeight="Bold" Foreground="#00C4CC" />
-
-                    <Grid ColumnDefinitions="*,10,*">
-                      <StackPanel Grid.Column="0" Spacing="4">
-                        <TextBlock Text="시작 위치 (초)" FontSize="11" Foreground="#8B92A5" />
-                        <TextBox Text="{Binding SelectedClip.TimelineStartSeconds, StringFormat={}{0:0.0}}" />
-                      </StackPanel>
-                      <StackPanel Grid.Column="2" Spacing="4">
-                        <TextBlock Text="길이 (초)" FontSize="11" Foreground="#8B92A5" />
-                        <TextBox Text="{Binding SelectedClip.DurationSeconds, StringFormat={}{0:0.0}}" />
-                      </StackPanel>
-                    </Grid>
-
-                    <TextBlock Text="원본 트림 시작점 In (초)" FontSize="11" Foreground="#8B92A5" />
-                    <TextBox Text="{Binding SelectedClip.SourceStartSeconds, StringFormat={}{0:0.0}}" />
-
-                    <Border Background="#12141A" CornerRadius="6" Padding="10,6" Margin="0,4,0,0">
-                      <Grid ColumnDefinitions="Auto,*">
-                        <TextBlock Grid.Column="0" Text="구간" FontSize="11" Foreground="#7A8296" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="{Binding SelectedClip.TimeRangeText}" FontFamily="Consolas" FontSize="12" Foreground="#00C4CC" HorizontalAlignment="Right" />
-                      </Grid>
-                    </Border>
-                  </StackPanel>
-                </Border>
-
-                <Border Background="#1B1E27" BorderBrush="#262A36" BorderThickness="1" CornerRadius="8" Padding="12">
-                  <StackPanel Spacing="6">
-                    <TextBlock Text="자막 (Text 클립)" FontSize="11" FontWeight="Bold" Foreground="#F59E0B" />
-                    <TextBox Text="{Binding SelectedClip.SubtitleText}" Watermark="자막 텍스트 입력" />
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </StackPanel>
-          </ScrollViewer>
-        </Grid>
-      </Border>
-    </Grid>
-
-    <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
-
-    <!-- 3. 하단 멀티트랙 타임라인 -->
-    <Grid Grid.Row="3" RowDefinitions="40,*" Background="#111318">
-      <!-- 타임라인 툴바 -->
-      <Border Grid.Row="0" Background="#16181F" BorderBrush="#232630" BorderThickness="0,0,0,1" Padding="14,0">
+      <!-- 1. 상단 CapCut 스타일 헤더바 -->
+      <Border Grid.Row="0" Background="#14161C" BorderBrush="#232630" BorderThickness="0,0,0,1" Padding="16,0">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button Content="✂ 분할 (Split)" Command="{Binding SplitSelectedClipCommand}" Classes="tool-btn" />
-            <Button Content="🗑 삭제" Command="{Binding DeleteSelectedClipCommand}" Classes="tool-btn" />
-            <Button Content="+ 자막 추가" Command="{Binding AddTextClipCommand}" Classes="tool-btn" />
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Border CornerRadius="7" Padding="9,4">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Offset="0" Color="#00C4CC" />
+                  <GradientStop Offset="1" Color="#2563EB" />
+                </LinearGradientBrush>
+              </Border.Background>
+              <TextBlock Text="O.Q" FontWeight="ExtraBold" FontSize="13" Foreground="White" LetterSpacing="0.8" />
+            </Border>
+            <StackPanel VerticalAlignment="Center" Spacing="0">
+              <TextBlock Text="O.Q Video Studio" FontWeight="Bold" FontSize="14" Foreground="#F1F5F9" />
+              <TextBlock Text="Cross-Platform Nonlinear Editor" FontSize="10" Foreground="#7A8296" />
+            </StackPanel>
           </StackPanel>
 
+          <!-- 중앙 현재 파일 배지 -->
+          <Border Grid.Column="1"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Background="#1B1E27"
+                  BorderBrush="#292D3A"
+                  BorderThickness="1"
+                  CornerRadius="14"
+                  Padding="14,4"
+                  MaxWidth="420">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Ellipse Width="7" Height="7" Fill="#00C4CC" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding CurrentMediaName}"
+                         Foreground="#CBD5E1"
+                         FontSize="12"
+                         TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Border>
+
+          <!-- 우측 액션 + 실시간 시계 + 계정 프로필 -->
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <TextBlock Text="타임라인 줌" FontSize="11" Foreground="#7A8296" VerticalAlignment="Center" />
-            <Slider Minimum="8" Maximum="60" Value="{Binding TimelineZoom}" Width="120" VerticalAlignment="Center" />
-          </StackPanel>
-        </Grid>
-      </Border>
+            <Button Content="+ 미디어 가져오기" Click="OnImportMediaClick" Classes="tool-btn" />
+            <Button Content="MP3 추출" Click="OnExportAudioClick" Classes="tool-btn" IsEnabled="{Binding !IsBusy}" />
+            <Button Content="내보내기" Click="OnExportVideoClick" Classes="accent-btn" IsEnabled="{Binding !IsBusy}" />
 
-      <!-- 트랙 헤더 + 타임라인 눈금자/트랙 캔버스 -->
-      <Grid Grid.Row="1" ColumnDefinitions="150,*">
-        <!-- 좌측 트랙 헤더 -->
-        <Border Grid.Column="0" Background="#14161C" BorderBrush="#232630" BorderThickness="0,0,1,0">
-          <Grid RowDefinitions="26,*">
-            <Border Grid.Row="0" Background="#111318" BorderBrush="#232630" BorderThickness="0,0,0,1" Padding="10,0">
-              <TextBlock Text="TRACKS" FontSize="10" FontWeight="Bold" Foreground="#64748B" LetterSpacing="1" VerticalAlignment="Center" />
+            <Border Width="1" Height="22" Background="#2A2E3A" Margin="4,0" />
+
+            <!-- 구버전 CurrentTimeForm 계승: 실시간 시계 위젯 -->
+            <Border Background="#1B1E27" BorderBrush="#292D3A" BorderThickness="1" CornerRadius="6" Padding="9,4">
+              <TextBlock Text="{Binding CurrentClockText}" FontFamily="Consolas" FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center" />
             </Border>
 
-            <ItemsControl Grid.Row="1" ItemsSource="{Binding Tracks}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="models:EditorTrack">
-                  <Border Height="64" BorderBrush="#20232C" BorderThickness="0,0,0,1" Padding="10,0">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Border Grid.Column="0" Background="#222736" CornerRadius="5" Width="24" Height="24" Margin="0,0,8,0">
-                        <TextBlock Text="{Binding TrackBadge}" FontSize="11" FontWeight="Bold" Foreground="#00C4CC"
+            <!-- 사용자 배지 & 로그아웃 -->
+            <Border Background="#1B1E27" BorderBrush="#292D3A" BorderThickness="1" CornerRadius="6" Padding="10,4">
+              <TextBlock Text="{Binding CurrentUserDisplay}" FontSize="12" FontWeight="Medium" Foreground="#00C4CC" VerticalAlignment="Center" />
+            </Border>
+            <Button Content="로그아웃" Command="{Binding LogoutCommand}" Classes="tool-btn" Padding="9,4" FontSize="11" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- 2. 상단 워크스페이스 (미디어 풀 | 프리뷰 | 인스펙터) -->
+      <Grid Grid.Row="1" ColumnDefinitions="290,4,*,4,300">
+
+        <!-- 좌측: 미디어 풀 & 즐겨찾기 (구버전 MyMediaList 계승·통합) -->
+        <Border Grid.Column="0" Background="#14161C" BorderBrush="#232630" BorderThickness="0,0,0,1">
+          <Grid RowDefinitions="42,*,Auto">
+            <Border Grid.Row="0" Padding="12,0" BorderBrush="#21242E" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <TextBlock Text="미디어 풀" FontWeight="SemiBold" FontSize="13" Foreground="#F1F5F9" />
+                  <Border Background="#232735" CornerRadius="8" Padding="6,1">
+                    <TextBlock Text="{Binding VisibleMediaPool.Count}" FontSize="11" Foreground="#00C4CC" FontWeight="SemiBold" />
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                  <Button Content="{Binding FavoritesFilterButtonText}" Command="{Binding ToggleFavoritesFilterCommand}" Classes="tool-btn" Padding="7,3" FontSize="11" />
+                  <Button Content="+ 자막" Command="{Binding AddTextClipCommand}" Classes="tool-btn" Padding="7,3" FontSize="11" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <ListBox Grid.Row="1"
+                     ItemsSource="{Binding VisibleMediaPool}"
+                     SelectedItem="{Binding SelectedAsset}"
+                     Background="Transparent"
+                     Padding="10">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="models:MediaAsset">
+                  <Border Background="#1B1E27" BorderBrush="#262A36" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,0,6">
+                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                      <Border Grid.RowSpan="2" Grid.Column="0" Background="#242938" CornerRadius="6" Width="40" Height="34" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding ExtensionBadge}" FontSize="10" FontWeight="Bold" Foreground="#00C4CC"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                       </Border>
-                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" FontWeight="Medium" Foreground="#CBD5E1" VerticalAlignment="Center" />
-                      <ToggleButton Grid.Column="2"
-                                    IsChecked="{Binding IsMuted}"
-                                    Content="M"
-                                    ToolTip.Tip="트랙 음소거"
-                                    Width="24" Height="24"
-                                    Padding="0"
-                                    FontSize="10"
-                                    VerticalAlignment="Center" />
+                      <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Name}" FontSize="12" FontWeight="Medium" Foreground="#E2E8F0"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DurationText}" FontFamily="Consolas" FontSize="11" Foreground="#7A8296" />
+
+                      <StackPanel Grid.RowSpan="2" Grid.Column="2" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                        <Button Content="{Binding FavoriteGlyph}"
+                                ToolTip.Tip="즐겨찾기 토글 (구버전과 공유)"
+                                Classes="tool-btn"
+                                Foreground="#F59E0B"
+                                Padding="6,3" FontSize="11"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
+                                CommandParameter="{Binding}" />
+                        <Button Content="▶"
+                                ToolTip.Tip="프리뷰 재생"
+                                Classes="tool-btn"
+                                Padding="6,3" FontSize="10"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LoadAssetIntoPreviewCommand}"
+                                CommandParameter="{Binding}" />
+                        <Button Content="+"
+                                ToolTip.Tip="타임라인에 추가"
+                                Classes="tool-btn"
+                                Padding="6,3" FontSize="11"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).AddAssetToTimelineCommand}"
+                                CommandParameter="{Binding}" />
+                      </StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <Border Grid.Row="2" Padding="10" Background="#12141A" BorderBrush="#21242E" BorderThickness="0,1,0,0">
+              <TextBlock Text="영상·오디오 파일을 드래그 앤 드롭하여 가져오기" FontSize="11" Foreground="#6B7280" HorizontalAlignment="Center" />
+            </Border>
           </Grid>
         </Border>
 
-        <!-- 우측 타임라인 캔버스 (눈금자 + 트랙 + 플레이헤드) -->
-        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-          <Grid x:Name="TimelineSurface"
-                RowDefinitions="26,*"
-                Width="{Binding TimelineCanvasWidth}"
-                Background="#0E1015"
-                PointerPressed="OnTimelineSurfacePointerPressed">
+        <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
 
-            <!-- 상단 시간 눈금자 (Time Ruler) -->
-            <Border Grid.Row="0" Background="#13161D" BorderBrush="#232630" BorderThickness="0,0,0,1">
-              <ItemsControl ItemsSource="{Binding RulerTicks}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <Canvas Height="26" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.Styles>
-                  <Style Selector="ItemsControl > ContentPresenter" x:DataType="vm:TimelineTick">
-                    <Setter Property="Canvas.Left" Value="{Binding Left}" />
-                    <Setter Property="Canvas.Top" Value="0" />
-                  </Style>
-                </ItemsControl.Styles>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:TimelineTick">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                      <Border Width="1" Height="10" Background="#3B4254" VerticalAlignment="Bottom" Margin="0,16,0,0" />
-                      <TextBlock Text="{Binding Label}" FontFamily="Consolas" FontSize="10" Foreground="#64748B" Margin="0,5,0,0" />
+        <!-- 중앙: 프리뷰 모니터 + 트랜스포트 컨트롤바 -->
+        <Grid Grid.Column="2" RowDefinitions="*,Auto" Background="#0D0E12">
+          <Border Grid.Row="0" Margin="14,12,14,10" CornerRadius="10" ClipToBounds="True" Background="#060709" BorderBrush="#242733" BorderThickness="1">
+            <Grid>
+              <vlc:VideoView x:Name="PreviewVideoView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+
+              <StackPanel HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Spacing="10"
+                          IsVisible="{Binding !HasMedia}"
+                          IsHitTestVisible="False">
+                <Border Width="54" Height="54" CornerRadius="27" Background="#171A23" BorderBrush="#2A2F3D" BorderThickness="1" HorizontalAlignment="Center">
+                  <TextBlock Text="▶" FontSize="20" Foreground="#00C4CC" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0" />
+                </Border>
+                <TextBlock Text="프리뷰 모니터" FontSize="14" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Center" />
+                <TextBlock Text="영상 파일을 드래그하거나 상단 '+ 미디어 가져오기'를 클릭하세요" FontSize="12" Foreground="#64748B" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <Border Grid.Row="1" Background="#14161C" BorderBrush="#232630" BorderThickness="0,1,0,0" Padding="16,8">
+            <Grid RowDefinitions="Auto,Auto">
+              <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+                <Border Grid.Column="0" Background="#1B1E27" CornerRadius="4" Padding="8,2">
+                  <TextBlock Text="{Binding CurrentTimeText}" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold" Foreground="#00C4CC" VerticalAlignment="Center" />
+                </Border>
+                <Slider Grid.Column="1"
+                        x:Name="SeekSlider"
+                        Minimum="0"
+                        Maximum="{Binding TotalDurationSeconds}"
+                        Value="{Binding CurrentTimeSeconds, Mode=OneWay}"
+                        Margin="12,0"
+                        PointerReleased="OnSeekSliderPointerReleased" />
+                <Border Grid.Column="2" Background="#1B1E27" CornerRadius="4" Padding="8,2">
+                  <TextBlock Text="{Binding TotalDurationText}" FontFamily="Consolas" FontSize="12" Foreground="#8B92A5" VerticalAlignment="Center" />
+                </Border>
+              </Grid>
+
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <TextBlock Text="속도" FontSize="11" Foreground="#7A8296" VerticalAlignment="Center" />
+                  <ComboBox ItemsSource="{Binding PlaybackSpeeds}" SelectedItem="{Binding PlaybackSpeed}" Width="76" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                  <Button Content="⏪ -5s" Command="{Binding SkipBackwardCommand}" Classes="tool-btn" />
+                  <Button Content="{Binding PlayPauseButtonText}" Command="{Binding TogglePlayPauseCommand}" Classes="accent-btn" Padding="18,5" />
+                  <Button Content="⏹ 정지" Command="{Binding StopCommand}" Classes="tool-btn" />
+                  <Button Content="+5s ⏩" Command="{Binding SkipForwardCommand}" Classes="tool-btn" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <Button Content="{Binding MuteButtonText}" Command="{Binding ToggleMuteCommand}" Classes="tool-btn" Padding="8,4" />
+                  <Slider Minimum="0" Maximum="100" Value="{Binding Volume}" Width="96" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Volume}" Width="28" FontFamily="Consolas" FontSize="11" Foreground="#8B92A5" VerticalAlignment="Center" TextAlignment="Right" />
+                </StackPanel>
+              </Grid>
+            </Grid>
+          </Border>
+        </Grid>
+
+        <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
+
+        <!-- 우측: 속성 인스펙터 -->
+        <Border Grid.Column="4" Background="#14161C" BorderBrush="#232630" BorderThickness="0,0,0,1">
+          <Grid RowDefinitions="42,*">
+            <Border Grid.Row="0" Padding="14,0" BorderBrush="#21242E" BorderThickness="0,0,0,1">
+              <TextBlock Text="속성 인스펙터" FontWeight="SemiBold" FontSize="13" Foreground="#F1F5F9" VerticalAlignment="Center" />
+            </Border>
+
+            <ScrollViewer Grid.Row="1" Padding="14">
+              <StackPanel Spacing="12">
+                <Border Background="#1B1E27" CornerRadius="8" Padding="14" IsVisible="{Binding !HasSelectedClip}">
+                  <TextBlock Text="타임라인에서 클립을 선택하면 트림 구간, 시작 위치, 자막 속성을 편집할 수 있습니다."
+                             TextWrapping="Wrap"
+                             Foreground="#7A8296"
+                             FontSize="12"
+                             LineHeight="19" />
+                </Border>
+
+                <StackPanel Spacing="10" IsVisible="{Binding HasSelectedClip}">
+                  <Border Background="#1B1E27" BorderBrush="#262A36" BorderThickness="1" CornerRadius="8" Padding="12">
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="기본 정보" FontSize="11" FontWeight="Bold" Foreground="#00C4CC" />
+                      <TextBlock Text="클립 이름" FontSize="11" Foreground="#8B92A5" />
+                      <TextBox Text="{Binding SelectedClip.Name}" />
                     </StackPanel>
+                  </Border>
+
+                  <Border Background="#1B1E27" BorderBrush="#262A36" BorderThickness="1" CornerRadius="8" Padding="12">
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="타임라인 &amp; 트림" FontSize="11" FontWeight="Bold" Foreground="#00C4CC" />
+
+                      <Grid ColumnDefinitions="*,10,*">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                          <TextBlock Text="시작 위치 (초)" FontSize="11" Foreground="#8B92A5" />
+                          <TextBox Text="{Binding SelectedClip.TimelineStartSeconds, StringFormat={}{0:0.0}}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="4">
+                          <TextBlock Text="길이 (초)" FontSize="11" Foreground="#8B92A5" />
+                          <TextBox Text="{Binding SelectedClip.DurationSeconds, StringFormat={}{0:0.0}}" />
+                        </StackPanel>
+                      </Grid>
+
+                      <TextBlock Text="원본 트림 시작점 In (초)" FontSize="11" Foreground="#8B92A5" />
+                      <TextBox Text="{Binding SelectedClip.SourceStartSeconds, StringFormat={}{0:0.0}}" />
+
+                      <Border Background="#12141A" CornerRadius="6" Padding="10,6" Margin="0,4,0,0">
+                        <Grid ColumnDefinitions="Auto,*">
+                          <TextBlock Grid.Column="0" Text="구간" FontSize="11" Foreground="#7A8296" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="{Binding SelectedClip.TimeRangeText}" FontFamily="Consolas" FontSize="12" Foreground="#00C4CC" HorizontalAlignment="Right" />
+                        </Grid>
+                      </Border>
+                    </StackPanel>
+                  </Border>
+
+                  <Border Background="#1B1E27" BorderBrush="#262A36" BorderThickness="1" CornerRadius="8" Padding="12">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="자막 (Text 클립)" FontSize="11" FontWeight="Bold" Foreground="#F59E0B" />
+                      <TextBox Text="{Binding SelectedClip.SubtitleText}" Watermark="자막 텍스트 입력" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+
+      <!-- 3. 하단 멀티트랙 타임라인 -->
+      <Grid Grid.Row="3" RowDefinitions="40,*" Background="#111318">
+        <Border Grid.Row="0" Background="#16181F" BorderBrush="#232630" BorderThickness="0,0,0,1" Padding="14,0">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Content="✂ 분할 (Split)" Command="{Binding SplitSelectedClipCommand}" Classes="tool-btn" />
+              <Button Content="🗑 삭제" Command="{Binding DeleteSelectedClipCommand}" Classes="tool-btn" />
+              <Button Content="+ 자막 추가" Command="{Binding AddTextClipCommand}" Classes="tool-btn" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="타임라인 줌" FontSize="11" Foreground="#7A8296" VerticalAlignment="Center" />
+              <Slider Minimum="8" Maximum="60" Value="{Binding TimelineZoom}" Width="120" VerticalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="150,*">
+          <Border Grid.Column="0" Background="#14161C" BorderBrush="#232630" BorderThickness="0,0,1,0">
+            <Grid RowDefinitions="26,*">
+              <Border Grid.Row="0" Background="#111318" BorderBrush="#232630" BorderThickness="0,0,0,1" Padding="10,0">
+                <TextBlock Text="TRACKS" FontSize="10" FontWeight="Bold" Foreground="#64748B" LetterSpacing="1" VerticalAlignment="Center" />
+              </Border>
+
+              <ItemsControl Grid.Row="1" ItemsSource="{Binding Tracks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:EditorTrack">
+                    <Border Height="64" BorderBrush="#20232C" BorderThickness="0,0,0,1" Padding="10,0">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Grid.Column="0" Background="#222736" CornerRadius="5" Width="24" Height="24" Margin="0,0,8,0">
+                          <TextBlock Text="{Binding TrackBadge}" FontSize="11" FontWeight="Bold" Foreground="#00C4CC"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" FontWeight="Medium" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                        <ToggleButton Grid.Column="2"
+                                      IsChecked="{Binding IsMuted}"
+                                      Content="M"
+                                      ToolTip.Tip="트랙 음소거"
+                                      Width="24" Height="24"
+                                      Padding="0"
+                                      FontSize="10"
+                                      VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </Border>
+            </Grid>
+          </Border>
 
-            <!-- 멀티트랙 클립 영역 -->
-            <ItemsControl Grid.Row="1" ItemsSource="{Binding Tracks}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="models:EditorTrack">
-                  <Border Height="64" BorderBrush="#1C1F28" BorderThickness="0,0,0,1">
-                    <ItemsControl ItemsSource="{Binding Clips}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <Canvas Height="60" />
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.Styles>
-                        <Style Selector="ItemsControl > ContentPresenter" x:DataType="models:TimelineClip">
-                          <Setter Property="Canvas.Left" Value="{Binding VisualLeft}" />
-                          <Setter Property="Canvas.Top" Value="7" />
-                        </Style>
-                        <Style Selector="Button.clip-item">
-                          <Setter Property="BorderThickness" Value="1" />
-                          <Setter Property="BorderBrush" Value="#33FFFFFF" />
-                        </Style>
-                        <Style Selector="Button.clip-item.selected">
-                          <Setter Property="BorderThickness" Value="2" />
-                          <Setter Property="BorderBrush" Value="#00F0FF" />
-                        </Style>
-                      </ItemsControl.Styles>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="models:TimelineClip">
-                          <Button Classes="clip-item"
-                                  Classes.selected="{Binding IsSelected}"
-                                  Width="{Binding VisualWidth}"
-                                  Height="48"
-                                  Padding="0"
-                                  Background="{Binding AccentHex}"
-                                  CornerRadius="6"
-                                  HorizontalContentAlignment="Stretch"
-                                  VerticalContentAlignment="Stretch"
-                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectClipCommand}"
-                                  CommandParameter="{Binding}">
-                            <Grid ColumnDefinitions="4,*">
-                              <Border Grid.Column="0" Background="#99FFFFFF" CornerRadius="6,0,0,6" />
-                              <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,6,0" Spacing="2">
-                                <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding TimeRangeText}" FontFamily="Consolas" FontSize="10" Foreground="#E2E8F0" Opacity="0.85" />
-                              </StackPanel>
-                            </Grid>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+          <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="TimelineSurface"
+                  RowDefinitions="26,*"
+                  Width="{Binding TimelineCanvasWidth}"
+                  Background="#0E1015"
+                  PointerPressed="OnTimelineSurfacePointerPressed">
 
-            <!-- 빨간색 플레이헤드 (상단 핀 헤드 + 수직 가이드 라인) -->
-            <Canvas Grid.RowSpan="2" IsHitTestVisible="False">
-              <Polygon Canvas.Left="{Binding PlayheadLeft}"
-                       Canvas.Top="0"
-                       Points="-6,0 7,0 7,8 1,14 -6,8"
-                       Fill="#FF4D4F" />
-              <Border Canvas.Left="{Binding PlayheadLeft}"
-                      Canvas.Top="12"
-                      Width="2"
-                      Height="240"
-                      Background="#FF4D4F" />
-            </Canvas>
-          </Grid>
-        </ScrollViewer>
+              <Border Grid.Row="0" Background="#13161D" BorderBrush="#232630" BorderThickness="0,0,0,1">
+                <ItemsControl ItemsSource="{Binding RulerTicks}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <Canvas Height="26" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.Styles>
+                    <Style Selector="ItemsControl > ContentPresenter" x:DataType="vm:TimelineTick">
+                      <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                      <Setter Property="Canvas.Top" Value="0" />
+                    </Style>
+                  </ItemsControl.Styles>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TimelineTick">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Border Width="1" Height="10" Background="#3B4254" VerticalAlignment="Bottom" Margin="0,16,0,0" />
+                        <TextBlock Text="{Binding Label}" FontFamily="Consolas" FontSize="10" Foreground="#64748B" Margin="0,5,0,0" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+
+              <ItemsControl Grid.Row="1" ItemsSource="{Binding Tracks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:EditorTrack">
+                    <Border Height="64" BorderBrush="#1C1F28" BorderThickness="0,0,0,1">
+                      <ItemsControl ItemsSource="{Binding Clips}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <Canvas Height="60" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.Styles>
+                          <Style Selector="ItemsControl > ContentPresenter" x:DataType="models:TimelineClip">
+                            <Setter Property="Canvas.Left" Value="{Binding VisualLeft}" />
+                            <Setter Property="Canvas.Top" Value="7" />
+                          </Style>
+                          <Style Selector="Button.clip-item">
+                            <Setter Property="BorderThickness" Value="1" />
+                            <Setter Property="BorderBrush" Value="#33FFFFFF" />
+                          </Style>
+                          <Style Selector="Button.clip-item.selected">
+                            <Setter Property="BorderThickness" Value="2" />
+                            <Setter Property="BorderBrush" Value="#00F0FF" />
+                          </Style>
+                        </ItemsControl.Styles>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="models:TimelineClip">
+                            <Button Classes="clip-item"
+                                    Classes.selected="{Binding IsSelected}"
+                                    Width="{Binding VisualWidth}"
+                                    Height="48"
+                                    Padding="0"
+                                    Background="{Binding AccentHex}"
+                                    CornerRadius="6"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectClipCommand}"
+                                    CommandParameter="{Binding}">
+                              <Grid ColumnDefinitions="4,*">
+                                <Border Grid.Column="0" Background="#99FFFFFF" CornerRadius="6,0,0,6" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,6,0" Spacing="2">
+                                  <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" />
+                                  <TextBlock Text="{Binding TimeRangeText}" FontFamily="Consolas" FontSize="10" Foreground="#E2E8F0" Opacity="0.85" />
+                                </StackPanel>
+                              </Grid>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Canvas Grid.RowSpan="2" IsHitTestVisible="False">
+                <Polygon Canvas.Left="{Binding PlayheadLeft}"
+                         Canvas.Top="0"
+                         Points="-6,0 7,0 7,8 1,14 -6,8"
+                         Fill="#FF4D4F" />
+                <Border Canvas.Left="{Binding PlayheadLeft}"
+                        Canvas.Top="12"
+                        Width="2"
+                        Height="240"
+                        Background="#FF4D4F" />
+              </Canvas>
+            </Grid>
+          </ScrollViewer>
+        </Grid>
       </Grid>
+
+      <!-- 4. 하단 상태바 -->
+      <Border Grid.Row="4" Background="#14161C" BorderBrush="#232630" BorderThickness="0,1,0,0" Padding="14,0">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="Space: 재생/일시정지  ·  ←/→: ±5초  ·  Del: 클립 삭제" FontSize="11" Foreground="#64748B" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
     </Grid>
 
-    <!-- 4. 하단 상태바 -->
-    <Border Grid.Row="4" Background="#14161C" BorderBrush="#232630" BorderThickness="0,1,0,0" Padding="14,0">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Text="Space: 재생/일시정지  ·  ←/→: ±5초  ·  Del: 클립 삭제" FontSize="11" Foreground="#64748B" VerticalAlignment="Center" />
+    <!-- ================================================================ -->
+    <!-- B. Init 로그인 / 회원가입 / 게스트 시작 화면 (히어로 배경 이미지)    -->
+    <!-- ================================================================ -->
+    <Grid IsVisible="{Binding !IsAuthenticated}">
+      <!-- 커스텀 스튜디오 히어로 배경 이미지 -->
+      <Image Source="avares://OQEditor/Assets/login_bg.jpg" Stretch="UniformToFill" />
+
+      <!-- 가독성을 높이는 다크 시네마 비네팅 오버레이 -->
+      <Border>
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="#A60B0D14" />
+            <GradientStop Offset="0.5" Color="#8C0D1018" />
+            <GradientStop Offset="1" Color="#D9090B10" />
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
+
+      <!-- 좌측 상단 스튜디오 브랜딩 + 우측 상단 실시간 시계 -->
+      <Grid RowDefinitions="Auto,*,Auto" Margin="32,26">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <Border CornerRadius="9" Padding="11,5">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Offset="0" Color="#00C4CC" />
+                  <GradientStop Offset="1" Color="#2563EB" />
+                </LinearGradientBrush>
+              </Border.Background>
+              <TextBlock Text="O.Q" FontWeight="ExtraBold" FontSize="16" Foreground="White" LetterSpacing="1" />
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="O.Q VIDEO STUDIO" FontWeight="Bold" FontSize="16" Foreground="White" LetterSpacing="1.2" />
+              <TextBlock Text="CapCut-Style Cross-Platform Video Editor · Connected with OQCore" FontSize="11" Foreground="#94A3B8" />
+            </StackPanel>
+          </StackPanel>
+
+          <Border Grid.Column="1" Background="#8014161E" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="8" Padding="12,6" VerticalAlignment="Center">
+            <TextBlock Text="{Binding CurrentClockText}" FontFamily="Consolas" FontSize="13" Foreground="#E2E8F0" />
+          </Border>
+        </Grid>
+
+        <!-- 중앙 글래스모피즘 로그인/회원가입 카드 -->
+        <Border Grid.Row="1"
+                Width="430"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="#E013161F"
+                BorderBrush="#33FFFFFF"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="30,28">
+          <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+              <TextBlock Text="스튜디오 시작하기" FontSize="22" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+              <TextBlock Text="구버전 뷰어와 동일한 계정 및 즐겨찾기를 공유합니다" FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <!-- 로그인 / 회원가입 탭 전환 -->
+            <Grid ColumnDefinitions="*,8,*" Margin="0,4,0,0">
+              <Button Grid.Column="0"
+                      Content="로그인"
+                      Command="{Binding SwitchToLoginCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      Classes="tool-btn" />
+              <Button Grid.Column="2"
+                      Content="회원가입"
+                      Command="{Binding SwitchToRegisterCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      Classes="tool-btn" />
+            </Grid>
+
+            <!-- 로그인 폼 -->
+            <StackPanel Spacing="10" IsVisible="{Binding !IsRegisterMode}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="아이디" FontSize="12" Foreground="#CBD5E1" />
+                <TextBox Text="{Binding LoginUserId}" Watermark="아이디 입력 (기본: admin)" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Text="패스워드" FontSize="12" Foreground="#CBD5E1" />
+                <TextBox Text="{Binding LoginPassword}" PasswordChar="●" Watermark="패스워드 입력 (기본: 1234)" />
+              </StackPanel>
+
+              <Button Content="로그인하여 스튜디오 열기"
+                      Command="{Binding LoginCommand}"
+                      Classes="accent-btn"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      Padding="0,11"
+                      FontSize="13"
+                      Margin="0,4,0,0" />
+            </StackPanel>
+
+            <!-- 회원가입 폼 -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsRegisterMode}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="닉네임" FontSize="12" Foreground="#CBD5E1" />
+                <TextBox Text="{Binding RegisterUsername}" Watermark="표시될 사용자 이름" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Text="아이디" FontSize="12" Foreground="#CBD5E1" />
+                <TextBox Text="{Binding RegisterUserId}" Watermark="로그인 아이디" />
+              </StackPanel>
+              <Grid ColumnDefinitions="*,8,*">
+                <StackPanel Grid.Column="0" Spacing="4">
+                  <TextBlock Text="패스워드" FontSize="12" Foreground="#CBD5E1" />
+                  <TextBox Text="{Binding RegisterPassword}" PasswordChar="●" Watermark="패스워드" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4">
+                  <TextBlock Text="패스워드 확인" FontSize="12" Foreground="#CBD5E1" />
+                  <TextBox Text="{Binding RegisterPasswordConfirm}" PasswordChar="●" Watermark="재입력" />
+                </StackPanel>
+              </Grid>
+
+              <Button Content="회원가입 완료 후 시작"
+                      Command="{Binding RegisterCommand}"
+                      Classes="accent-btn"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      Padding="0,11"
+                      FontSize="13"
+                      Margin="0,4,0,0" />
+            </StackPanel>
+
+            <!-- 오류/피드백 메시지 -->
+            <Border Background="#33EF4444"
+                    BorderBrush="#88EF4444"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,7"
+                    IsVisible="{Binding HasAuthFeedback}">
+              <TextBlock Text="{Binding AuthFeedbackMessage}" FontSize="12" Foreground="#FCA5A5" TextWrapping="Wrap" HorizontalAlignment="Center" />
+            </Border>
+
+            <!-- 구분선 -->
+            <Grid ColumnDefinitions="*,Auto,*" Margin="0,2">
+              <Border Grid.Column="0" Height="1" Background="#2E3342" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="또는" FontSize="11" Foreground="#64748B" Margin="10,0" />
+              <Border Grid.Column="2" Height="1" Background="#2E3342" VerticalAlignment="Center" />
+            </Grid>
+
+            <!-- 게스트 바로 시작 버튼 -->
+            <Button Content="⚡ 게스트로 바로 시작"
+                    Command="{Binding ContinueAsGuestCommand}"
+                    Classes="ghost-btn"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" />
+          </StackPanel>
+        </Border>
+
+        <!-- 하단 버전 & 연동 표시 -->
+        <TextBlock Grid.Row="2"
+                   Text="O.Q Video Studio · Powered by Avalonia 11, Semi Design, LibVLC &amp; FFmpeg"
+                   FontSize="11"
+                   Foreground="#64748B"
+                   HorizontalAlignment="Center" />
       </Grid>
-    </Border>
+    </Grid>
   </Grid>
 </Window>

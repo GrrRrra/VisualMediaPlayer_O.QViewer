@@ -25,4 +25,8 @@ public partial class MediaAsset : ObservableObject
 
     public string DurationText => Duration > TimeSpan.Zero ? Duration.ToString(@"mm\:ss") : "--:--";
     public string ExtensionBadge => Path.GetExtension(FilePath).TrimStart('.').ToUpperInvariant();
+    public string FavoriteGlyph => IsFavorite ? "★" : "☆";
+
+    partial void OnIsFavoriteChanged(bool value) => OnPropertyChanged(nameof(FavoriteGlyph));
+    partial void OnDurationChanged(TimeSpan value) => OnPropertyChanged(nameof(DurationText));
 }

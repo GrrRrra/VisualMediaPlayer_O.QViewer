@@ -1,12 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
+using System.Linq;
+using OQCore.Auth;
+using OQCore.Media;
 using VisualVideoEditor_Project.VideoEditor.Account;
 
 namespace VisualVideoEditor_Project
 {
     public class UserInfo : IUserInfo, IFavoriteInfo
     {
+        private readonly AuthService _authService = new AuthService();
+        private readonly SharedMediaStore _mediaStore = new SharedMediaStore();
+
         public string Username { get; set; }
         public string UserId { get; set; }
         public string Password { get; set; }
@@ -14,82 +19,104 @@ namespace VisualVideoEditor_Project
         public DateTime LastAccessDate { get; set; }
         public List<string> Favorites { get; set; }
 
-        private const string FavoritesFilePath = "favorites.txt"; // 즐겨찾기 파일 경로
-
         public UserInfo()
         {
-            Favorites = new List<string>(); // 즐겨찾기 리스트 초기화
+            Favorites = new List<string>();
         }
 
         public void LoadUserInfo()
         {
-            // Properties.Settings에서 사용자 정보 로드
-            Username = Properties.Settings.Default.Username;
-            UserId = Properties.Settings.Default.UserId;
-            Password = Properties.Settings.Default.Password;
-            LastAccessDate = Properties.Settings.Default.LastAccessDate;
+            var first = _authService.LoadAll().FirstOrDefault();
+            if (first != null)
+            {
+                Username = first.Username;
+                UserId = first.UserId;
+                Password = string.Empty;
+            }
+        }
+
+        public (bool Success, string Message, AccountRecord Account) Authenticate(string userId, string password)
+        {
+            var result = _authService.Login(userId, password);
+            if (result.Success && result.Account != null)
+            {
+                Username = result.Account.Username;
+                UserId = result.Account.UserId;
+                LastAccessDate = DateTime.Now;
+            }
+            return result;
+        }
+
+        public (bool Success, string Message, AccountRecord Account) RegisterAccount(string username, string userId, string password)
+        {
+            return _authService.Register(username, userId, password);
         }
 
         public bool IsUserExists(string username, string userId)
         {
-            // 현재 설정된 사용자 정보와 비교
-            return !string.IsNullOrEmpty(UserId) && (Username == username || UserId == userId);
+            return _authService.Exists(userId);
         }
 
         public void Save()
         {
-            // Properties.Settings에 사용자 정보 저장
-            Properties.Settings.Default.Username = Username;
-            Properties.Settings.Default.UserId = UserId;
-            Properties.Settings.Default.Password = Password;
-            Properties.Settings.Default.LastAccessDate = DateTime.Now;
-            Properties.Settings.Default.Save(); // 설정 저장
+            _authService.Register(Username, UserId, Password);
         }
 
         public void Reset()
         {
-            // 사용자 정보를 초기화
             Username = string.Empty;
             UserId = string.Empty;
             Password = string.Empty;
-            Properties.Settings.Default.Username = string.Empty;
-            Properties.Settings.Default.UserId = string.Empty;
-            Properties.Settings.Default.Password = string.Empty;
-            Properties.Settings.Default.Save();
-            ResetFavorites(); // 즐겨찾기도 초기화
-        }
-
-        private void ResetFavorites()
-        {
-            if (File.Exists(FavoritesFilePath))
-            {
-                File.Delete(FavoritesFilePath);
-            }
-            Favorites.Clear(); // 즐겨찾기 리스트 초기화
+            _authService.ResetAll();
+            Favorites.Clear();
         }
 
         public void LoadFavorites()
         {
-            if (File.Exists(FavoritesFilePath))
+            Favorites.Clear();
+            foreach (var item in _mediaStore.LoadAll())
             {
-                Favorites.Clear(); // 기존 리스트 초기화
-                var lines = File.ReadAllLines(FavoritesFilePath);
-                foreach (var line in lines)
+                if (item.IsFavorite && !string.IsNullOrWhiteSpace(item.FilePath))
                 {
-                    Favorites.Add(line); // 파일에서 읽은 즐겨찾기를 추가
+                    Favorites.Add($"{item.Name},{item.FilePath}");
                 }
             }
         }
 
         public void SaveFavorites()
         {
-            using (StreamWriter writer = new StreamWriter(FavoritesFilePath, false))
+            var existing = _mediaStore.LoadAll();
+            var keepNonFavorites = existing.Where(x => !x.IsFavorite).ToList();
+
+            foreach (var fav in Favorites)
             {
-                foreach (var favorite in Favorites)
+                var parts = fav.Split(new[] { ',' }, 2);
+                if (parts.Length != 2) continue;
+
+                string name = parts[0].Trim();
+                string path = parts[1].Trim();
+                var match = keepNonFavorites.FirstOrDefault(x =>
+                    string.Equals(x.FilePath, path, StringComparison.OrdinalIgnoreCase));
+
+                if (match != null)
                 {
-                    writer.WriteLine(favorite); // 즐겨찾기 항목을 한 줄씩 파일에 기록
+                    match.Name = name;
+                    match.IsFavorite = true;
+                }
+                else
+                {
+                    keepNonFavorites.Add(new SharedMediaEntry
+                    {
+                        Name = name,
+                        FilePath = path,
+                        Kind = "Video",
+                        IsFavorite = true,
+                        OwnerUserId = UserId ?? string.Empty
+                    });
                 }
             }
+
+            _mediaStore.SaveAll(keepNonFavorites);
         }
     }
 }

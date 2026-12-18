@@ -5,32 +5,32 @@ using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
 
-namespace OQEditor.Services;
+namespace OQCore.FFmpeg;
 
-public sealed class FfmpegService
+public sealed class FfmpegRunner
 {
-    public async Task<(bool Success, string Message)> ExtractAudioAsync(string sourcePath, string outputMp3Path)
+    public Task<(bool Success, string Message)> ExtractAudioAsync(string sourcePath, string outputMp3Path)
     {
-        if (!File.Exists(sourcePath))
-            return (false, "원본 영상 파일을 찾을 수 없습니다.");
+        if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+            return Task.FromResult((false, "원본 영상 파일을 찾을 수 없습니다."));
 
         string args = $"-y -i \"{sourcePath}\" -q:a 0 -map a \"{outputMp3Path}\"";
-        return await RunFfmpegAsync(args, "오디오(MP3) 추출이 완료되었습니다.");
+        return RunFfmpegAsync(args, "오디오(MP3) 추출이 완료되었습니다.");
     }
 
-    public async Task<(bool Success, string Message)> ExportTrimmedClipAsync(
+    public Task<(bool Success, string Message)> ExportTrimmedClipAsync(
         string sourcePath,
         string outputPath,
         double startSeconds,
         double durationSeconds)
     {
-        if (!File.Exists(sourcePath))
-            return (false, "원본 영상 파일을 찾을 수 없습니다.");
+        if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+            return Task.FromResult((false, "원본 영상 파일을 찾을 수 없습니다."));
 
         string start = startSeconds.ToString("0.###", CultureInfo.InvariantCulture);
         string duration = Math.Max(0.1, durationSeconds).ToString("0.###", CultureInfo.InvariantCulture);
         string args = $"-y -ss {start} -i \"{sourcePath}\" -t {duration} -c copy \"{outputPath}\"";
-        return await RunFfmpegAsync(args, "선택 구간 영상 내보내기가 완료되었습니다.");
+        return RunFfmpegAsync(args, "선택 구간 영상 내보내기가 완료되었습니다.");
     }
 
     public async Task<TimeSpan> ProbeDurationAsync(string filePath)
@@ -50,7 +50,7 @@ public sealed class FfmpegService
 
             process.Start();
             string stdout = await process.StandardOutput.ReadToEndAsync();
-            await process.WaitForExitAsync();
+            await Task.Run(() => process.WaitForExit());
 
             if (process.ExitCode == 0 &&
                 double.TryParse(stdout.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) &&
@@ -86,7 +86,7 @@ public sealed class FfmpegService
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
             var stderrTask = process.StandardError.ReadToEndAsync();
 
-            await process.WaitForExitAsync();
+            await Task.Run(() => process.WaitForExit());
             await Task.WhenAll(stdoutTask, stderrTask);
 
             if (process.ExitCode != 0)

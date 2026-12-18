@@ -1,11 +1,11 @@
 ﻿using LibVLCSharp.Shared;
 using System;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MetroFramework.Forms;
+using OQCore.FFmpeg;
 using VisualVideoEditor_Project.VideoEditor.Forms;
 using VisualVideoEditor_Project.VideoEditor.Account;
 using VisualVideoEditor_Project.Exceptions;
@@ -16,6 +16,7 @@ namespace VisualVideoEditor_Project
     {
         private readonly LoginForm loginForm; // 로그인 폼 인스턴스
         private readonly string username; // 사용자 이름 저장
+        private readonly FfmpegRunner _ffmpegRunner = new FfmpegRunner();
 
         private LibVLC _libVLC;
         private MediaPlayer _mp;
@@ -34,6 +35,7 @@ namespace VisualVideoEditor_Project
             this.KeyPreview = true; // 폼 레벨에서 단축키(Space 등) 수신
             InitializeLibVLC(); // LibVLC 초기화
             InitializeDragAndDrop(); // 드래그 앤 드롭 초기화
+            InitializeStudioBridgeMenu(); // 신버전 O.Q Studio 연동 메뉴 추가
         }
 
         public MainForm(AccountUser user, LoginForm loginForm) : this() // 기본 생성자 호출
@@ -75,6 +77,67 @@ namespace VisualVideoEditor_Project
             if (otherMainForms == 0 && loginForm != null && !loginForm.IsDisposed)
             {
                 loginForm.Close();
+            }
+        }
+
+        private void InitializeStudioBridgeMenu()
+        {
+            var openStudioItem = new ToolStripMenuItem("O.Q Studio(신버전)에서 편집");
+            openStudioItem.Click += (s, e) => LaunchModernStudio();
+            설정ToolStripMenuItem.DropDownItems.Add(new ToolStripSeparator());
+            설정ToolStripMenuItem.DropDownItems.Add(openStudioItem);
+        }
+
+        private void LaunchModernStudio()
+        {
+            try
+            {
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string[] candidates =
+                {
+                    Path.GetFullPath(Path.Combine(baseDir, @"..\..\OQEditor\bin\Debug\net9.0\OQEditor.exe")),
+                    Path.GetFullPath(Path.Combine(baseDir, @"..\..\OQEditor\bin\Release\net9.0\OQEditor.exe")),
+                    Path.GetFullPath(Path.Combine(baseDir, "OQEditor.exe"))
+                };
+
+                string studioExe = null;
+                foreach (string candidate in candidates)
+                {
+                    if (File.Exists(candidate))
+                    {
+                        studioExe = candidate;
+                        break;
+                    }
+                }
+
+                if (studioExe == null)
+                {
+                    MessageBox.Show("OQEditor.exe를 찾을 수 없습니다. 솔루션에서 OQEditor 프로젝트를 먼저 빌드해 주세요.", "O.Q Studio 연동", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                string args = !string.IsNullOrWhiteSpace(videoPath) && File.Exists(videoPath)
+                    ? $"--open \"{videoPath}\""
+                    : string.Empty;
+
+                if (!string.IsNullOrWhiteSpace(currentUser?.UserId))
+                {
+                    args = string.IsNullOrEmpty(args)
+                        ? $"--user \"{currentUser.UserId}\""
+                        : $"{args} --user \"{currentUser.UserId}\"";
+                }
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = studioExe,
+                    Arguments = args,
+                    WorkingDirectory = Path.GetDirectoryName(studioExe),
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"O.Q Studio 실행 중 오류가 발생했습니다: {ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -329,15 +392,15 @@ namespace VisualVideoEditor_Project
         {
             if (e.KeyCode == Keys.Enter)
             {
-                string videoPath = urlTextBox.Text.Trim(); // 입력된 경로 가져오기
+                string enteredPath = urlTextBox.Text.Trim(); // 입력된 경로 가져오기
 
-                if (File.Exists(videoPath) && videoPath.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+                if (File.Exists(enteredPath))
                 {
-                    PlayVideo(videoPath); // 비디오 재생
+                    PlayVideo(enteredPath); // 비디오 재생
                 }
                 else
                 {
-                    MessageBox.Show("유효한 MP4 파일 경로가 아닙니다.", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show("유효한 미디어 파일 경로가 아닙니다.", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
@@ -440,47 +503,12 @@ namespace VisualVideoEditor_Project
 
         private async Task ExtractAudioAsync(string sourcePath, string outputPath)
         {
-            // FFmpeg 명령어 구성 (-y: 덮어쓰기 허용)
-            string arguments = $"-y -i \"{sourcePath}\" -q:a 0 -map a \"{outputPath}\"";
-
-            try
-            {
-                using (Process process = new Process())
-                {
-                    process.StartInfo.FileName = "ffmpeg.exe"; // FFmpeg 실행 파일 경로 (PATH 또는 실행 폴더)
-                    process.StartInfo.Arguments = arguments;
-                    process.StartInfo.UseShellExecute = false;
-                    process.StartInfo.RedirectStandardOutput = true;
-                    process.StartInfo.RedirectStandardError = true;
-                    process.StartInfo.CreateNoWindow = true;
-
-                    process.Start();
-
-                    // 표준 출력과 에러를 동시에 비동기로 읽어 데드락 및 UI 프리징 방지
-                    Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
-                    Task<string> errorTask = process.StandardError.ReadToEndAsync();
-
-                    await Task.Run(() => process.WaitForExit());
-                    await Task.WhenAll(outputTask, errorTask);
-
-                    if (process.ExitCode != 0)
-                    {
-                        MessageBox.Show($"오디오 추출 중 오류가 발생했습니다:\n{errorTask.Result}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-                    else
-                    {
-                        MessageBox.Show("오디오가 성공적으로 내보내졌습니다.", "완료", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                }
-            }
-            catch (Win32Exception)
-            {
-                MessageBox.Show("ffmpeg.exe를 찾을 수 없습니다.\nFFmpeg를 설치하고 시스템 PATH 또는 프로그램 폴더에 배치해 주세요.", "FFmpeg 없음", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"오디오 추출 중 예기치 않은 오류 발생: {ex.Message}", "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            var result = await _ffmpegRunner.ExtractAudioAsync(sourcePath, outputPath);
+            MessageBox.Show(
+                result.Message,
+                result.Success ? "완료" : "오류",
+                MessageBoxButtons.OK,
+                result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Error);
         }
 
         private void urlTextBox_Click(object sender, EventArgs e)

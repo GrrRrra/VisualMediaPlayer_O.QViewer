@@ -57,21 +57,14 @@ namespace VisualVideoEditor_Project
                 string newUserId = metroTextBoxId.Text.Trim();
                 string newPassword = metroTextBoxPassword.Text;
 
-                // 기존 사용자 정보를 로드하여 중복 확인
-                userInfo.LoadUserInfo();
-                if (userInfo.IsUserExists(newUsername, newUserId))
+                var result = userInfo.RegisterAccount(newUsername, newUserId, newPassword);
+                if (!result.Success)
                 {
-                    MessageBox.Show("이미 존재하는 회원입니다.", "회원가입", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(result.Message, "회원가입", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                // 새 사용자 정보 저장
-                userInfo.Username = newUsername;
-                userInfo.UserId = newUserId;
-                userInfo.Password = newPassword;
-                userInfo.Save();
-
-                MessageBox.Show("회원가입이 완료되었습니다.", "회원가입", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(result.Message, "회원가입", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 this.loginForm.Show();
                 this.Close();
             }

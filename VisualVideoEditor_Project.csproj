@@ -52,6 +52,10 @@
     <Reference Include="System.Buffers">
       <HintPath>lib\System.Buffers.dll</HintPath>
     </Reference>
+    <Reference Include="OQCore">
+      <HintPath>OQCore\bin\$(Configuration)\netstandard2.0\OQCore.dll</HintPath>
+    </Reference>
+    <Reference Include="netstandard" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Microsoft.VisualBasic" />

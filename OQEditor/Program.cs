@@ -6,9 +6,14 @@ namespace OQEditor;
 
 internal sealed class Program
 {
+    public static string? InitialMediaPath { get; private set; }
+    public static string? InitialUserId { get; private set; }
+
     [STAThread]
     public static void Main(string[] args)
     {
+        ParseArguments(args);
+
         try
         {
             Core.Initialize();
@@ -19,6 +24,21 @@ internal sealed class Program
         }
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    private static void ParseArguments(string[] args)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (string.Equals(args[i], "--open", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                InitialMediaPath = args[++i];
+            }
+            else if (string.Equals(args[i], "--user", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                InitialUserId = args[++i];
+            }
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp()

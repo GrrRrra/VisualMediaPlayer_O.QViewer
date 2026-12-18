@@ -6,20 +6,26 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OQCore.Auth;
+using OQCore.FFmpeg;
+using OQCore.Media;
 using OQEditor.Models;
-using OQEditor.Services;
 
 namespace OQEditor.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject
 {
-    private readonly FfmpegService _ffmpegService = new();
-    private readonly FavoritesService _favoritesService = new();
+    private readonly AuthService _authService = new();
+    private readonly SharedMediaStore _mediaStore = new();
+    private readonly FfmpegRunner _ffmpegRunner = new();
 
     public ObservableCollection<MediaAsset> MediaPool { get; } = new();
+    public ObservableCollection<MediaAsset> VisibleMediaPool { get; } = new();
     public ObservableCollection<EditorTrack> Tracks { get; } = new();
     public ObservableCollection<TimelineTick> RulerTicks { get; } = new();
     public IReadOnlyList<double> PlaybackSpeeds { get; } = new[] { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 };
+
+    public string? PendingStartupMediaPath { get; private set; }
 
     public event Action<string>? PlayMediaRequested;
     public event Action? TogglePlayPauseRequested;
@@ -27,6 +33,45 @@ public partial class MainWindowViewModel : ObservableObject
     public event Action<double>? SeekRequested;
     public event Action<int, bool>? VolumeChangedRequested;
     public event Action<float>? SpeedChangedRequested;
+
+    // 인증 / Init 로그인 화면 상태
+    [ObservableProperty]
+    private bool _isAuthenticated;
+
+    [ObservableProperty]
+    private bool _isRegisterMode;
+
+    [ObservableProperty]
+    private AccountRecord? _currentAccount;
+
+    [ObservableProperty]
+    private string _loginUserId = string.Empty;
+
+    [ObservableProperty]
+    private string _loginPassword = string.Empty;
+
+    [ObservableProperty]
+    private string _registerUsername = string.Empty;
+
+    [ObservableProperty]
+    private string _registerUserId = string.Empty;
+
+    [ObservableProperty]
+    private string _registerPassword = string.Empty;
+
+    [ObservableProperty]
+    private string _registerPasswordConfirm = string.Empty;
+
+    [ObservableProperty]
+    private string _authFeedbackMessage = string.Empty;
+
+    // 실시간 시계 위젯 (구버전 CurrentTimeForm 계승)
+    [ObservableProperty]
+    private string _currentClockText = DateTime.Now.ToString("HH:mm:ss");
+
+    // 미디어 풀 필터 (전체 / 즐겨찾기)
+    [ObservableProperty]
+    private bool _showFavoritesOnly;
 
     [ObservableProperty]
     private MediaAsset? _selectedAsset;
@@ -67,6 +112,11 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
+    public string CurrentUserDisplay => CurrentAccount is null
+        ? "Guest"
+        : (CurrentAccount.IsGuest ? "Guest 모드" : $"{CurrentAccount.Username}님");
+
+    public string FavoritesFilterButtonText => ShowFavoritesOnly ? "★ 즐겨찾기만" : "☆ 전체 보기";
     public string PlayPauseButtonText => IsPlaying ? "⏸ 일시정지" : "▶ 재생";
     public string MuteButtonText => IsMuted || Volume == 0 ? "🔇" : "🔊";
     public string CurrentTimeText => TimeSpan.FromSeconds(Math.Max(0, CurrentTimeSeconds)).ToString(@"hh\:mm\:ss");
@@ -75,31 +125,168 @@ public partial class MainWindowViewModel : ObservableObject
     public double TimelineCanvasWidth => Math.Max(1200, Math.Max(TotalDurationSeconds, 60) * TimelineZoom + 200);
     public bool HasSelectedClip => SelectedClip is not null;
     public bool HasMedia => !string.IsNullOrEmpty(CurrentMediaPath);
+    public bool HasAuthFeedback => !string.IsNullOrEmpty(AuthFeedbackMessage);
 
-    public MainWindowViewModel()
+    public MainWindowViewModel(string? initialUserId = null, string? initialMediaPath = null)
     {
         Tracks.Add(new EditorTrack { Name = "Video 1", Kind = MediaKind.Video });
         Tracks.Add(new EditorTrack { Name = "Audio 1", Kind = MediaKind.Audio });
         Tracks.Add(new EditorTrack { Name = "Text 1", Kind = MediaKind.Text });
 
+        PendingStartupMediaPath = initialMediaPath;
+
+        // 구버전(WinForms) 브릿지 연동 시 전달된 계정 또는 영상으로 즉시 진입
+        if (!string.IsNullOrWhiteSpace(initialUserId))
+        {
+            var matched = _authService.LoadAll()
+                .FirstOrDefault(a => string.Equals(a.UserId, initialUserId, StringComparison.OrdinalIgnoreCase));
+            EnterStudio(matched ?? AccountRecord.CreateGuest());
+        }
+        else if (!string.IsNullOrWhiteSpace(initialMediaPath) && File.Exists(initialMediaPath))
+        {
+            EnterStudio(AccountRecord.CreateGuest());
+        }
+
         LoadSavedMediaPool();
         RebuildRulerTicks();
     }
 
+    public void UpdateClock()
+    {
+        CurrentClockText = DateTime.Now.ToString("HH:mm:ss");
+    }
+
+    [RelayCommand]
+    private void SwitchToLogin()
+    {
+        IsRegisterMode = false;
+        AuthFeedbackMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void SwitchToRegister()
+    {
+        IsRegisterMode = true;
+        AuthFeedbackMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void Login()
+    {
+        var result = _authService.Login(LoginUserId, LoginPassword);
+        if (!result.Success || result.Account is null)
+        {
+            AuthFeedbackMessage = result.Message;
+            return;
+        }
+
+        AuthFeedbackMessage = string.Empty;
+        LoginPassword = string.Empty;
+        EnterStudio(result.Account);
+    }
+
+    [RelayCommand]
+    private void Register()
+    {
+        if (RegisterPassword != RegisterPasswordConfirm)
+        {
+            AuthFeedbackMessage = "패스워드와 패스워드 확인이 일치하지 않습니다.";
+            return;
+        }
+
+        var result = _authService.Register(RegisterUsername, RegisterUserId, RegisterPassword);
+        if (!result.Success || result.Account is null)
+        {
+            AuthFeedbackMessage = result.Message;
+            return;
+        }
+
+        AuthFeedbackMessage = string.Empty;
+        RegisterPassword = string.Empty;
+        RegisterPasswordConfirm = string.Empty;
+        EnterStudio(result.Account);
+    }
+
+    [RelayCommand]
+    private void ContinueAsGuest()
+    {
+        AuthFeedbackMessage = string.Empty;
+        EnterStudio(AccountRecord.CreateGuest());
+    }
+
+    [RelayCommand]
+    private void Logout()
+    {
+        StopRequested?.Invoke();
+        IsPlaying = false;
+        CurrentAccount = null;
+        IsAuthenticated = false;
+        IsRegisterMode = false;
+        AuthFeedbackMessage = string.Empty;
+    }
+
+    private void EnterStudio(AccountRecord account)
+    {
+        CurrentAccount = account;
+        IsAuthenticated = true;
+        LoadSavedMediaPool();
+        StatusMessage = $"환영합니다, {CurrentUserDisplay}! · 구버전과 계정 및 즐겨찾기가 공유됩니다.";
+    }
+
+    [RelayCommand]
+    private void ToggleFavoritesFilter()
+    {
+        ShowFavoritesOnly = !ShowFavoritesOnly;
+        RefreshVisibleMediaPool();
+    }
+
     private void LoadSavedMediaPool()
     {
-        foreach (var entry in _favoritesService.Load())
+        MediaPool.Clear();
+        foreach (var entry in _mediaStore.LoadAll())
         {
             if (File.Exists(entry.FilePath))
             {
+                MediaKind kind = Enum.TryParse<MediaKind>(entry.Kind, true, out var parsed)
+                    ? parsed
+                    : MediaKind.Video;
+
                 MediaPool.Add(new MediaAsset
                 {
                     Name = entry.Name,
                     FilePath = entry.FilePath,
-                    Kind = entry.Kind,
+                    Kind = kind,
                     IsFavorite = entry.IsFavorite,
                     Duration = TimeSpan.FromSeconds(entry.DurationSeconds)
                 });
+            }
+        }
+        RefreshVisibleMediaPool();
+    }
+
+    private void SaveMediaPool()
+    {
+        string ownerId = CurrentAccount?.UserId ?? string.Empty;
+        var entries = MediaPool.Select(a => new SharedMediaEntry
+        {
+            Name = a.Name,
+            FilePath = a.FilePath,
+            Kind = a.Kind.ToString(),
+            IsFavorite = a.IsFavorite,
+            DurationSeconds = a.Duration.TotalSeconds,
+            OwnerUserId = ownerId
+        });
+        _mediaStore.SaveAll(entries);
+    }
+
+    private void RefreshVisibleMediaPool()
+    {
+        VisibleMediaPool.Clear();
+        foreach (var asset in MediaPool)
+        {
+            if (!ShowFavoritesOnly || asset.IsFavorite)
+            {
+                VisibleMediaPool.Add(asset);
             }
         }
     }
@@ -132,12 +319,13 @@ public partial class MainWindowViewModel : ObservableObject
             };
 
             MediaPool.Add(asset);
-            var probed = await _ffmpegService.ProbeDurationAsync(filePath);
+            var probed = await _ffmpegRunner.ProbeDurationAsync(filePath);
             if (probed > TimeSpan.Zero)
             {
                 asset.Duration = probed;
             }
-            _favoritesService.Save(MediaPool);
+            SaveMediaPool();
+            RefreshVisibleMediaPool();
         }
 
         SelectedAsset = asset;
@@ -296,7 +484,8 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (asset is null) return;
         asset.IsFavorite = !asset.IsFavorite;
-        _favoritesService.Save(MediaPool);
+        SaveMediaPool();
+        RefreshVisibleMediaPool();
     }
 
     [RelayCommand]
@@ -304,7 +493,8 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (asset is null) return;
         MediaPool.Remove(asset);
-        _favoritesService.Save(MediaPool);
+        SaveMediaPool();
+        RefreshVisibleMediaPool();
         StatusMessage = $"미디어 풀에서 제거됨: {asset.Name}";
     }
 
@@ -355,7 +545,7 @@ public partial class MainWindowViewModel : ObservableObject
                 {
                     clip.DurationSeconds = durationSeconds;
                 }
-                _favoritesService.Save(MediaPool);
+                SaveMediaPool();
             }
         }
 
@@ -375,7 +565,7 @@ public partial class MainWindowViewModel : ObservableObject
         StatusMessage = "MP3 오디오 추출 중...";
         try
         {
-            var result = await _ffmpegService.ExtractAudioAsync(source, outputMp3Path);
+            var result = await _ffmpegRunner.ExtractAudioAsync(source, outputMp3Path);
             StatusMessage = result.Message;
         }
         finally
@@ -396,7 +586,7 @@ public partial class MainWindowViewModel : ObservableObject
         StatusMessage = $"클립 구간 내보내는 중... ({SelectedClip.TimeRangeText})";
         try
         {
-            var result = await _ffmpegService.ExportTrimmedClipAsync(
+            var result = await _ffmpegRunner.ExportTrimmedClipAsync(
                 SelectedClip.SourcePath,
                 outputVideoPath,
                 SelectedClip.SourceStartSeconds,
@@ -419,15 +609,17 @@ public partial class MainWindowViewModel : ObservableObject
         TotalDurationSeconds = Math.Max(60.0, maxEnd);
     }
 
+    partial void OnCurrentAccountChanged(AccountRecord? value) => OnPropertyChanged(nameof(CurrentUserDisplay));
+    partial void OnShowFavoritesOnlyChanged(bool value) => OnPropertyChanged(nameof(FavoritesFilterButtonText));
+    partial void OnAuthFeedbackMessageChanged(string value) => OnPropertyChanged(nameof(HasAuthFeedback));
     partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayPauseButtonText));
+    partial void OnCurrentMediaPathChanged(string value) => OnPropertyChanged(nameof(HasMedia));
 
     partial void OnCurrentTimeSecondsChanged(double value)
     {
         OnPropertyChanged(nameof(CurrentTimeText));
         OnPropertyChanged(nameof(PlayheadLeft));
     }
-
-    partial void OnCurrentMediaPathChanged(string value) => OnPropertyChanged(nameof(HasMedia));
 
     partial void OnTotalDurationSecondsChanged(double value)
     {
@@ -443,7 +635,6 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     partial void OnIsMutedChanged(bool value) => OnPropertyChanged(nameof(MuteButtonText));
-
     partial void OnPlaybackSpeedChanged(double value) => SpeedChangedRequested?.Invoke((float)value);
 
     partial void OnTimelineZoomChanged(double value)

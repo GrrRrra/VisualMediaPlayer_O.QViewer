@@ -18,38 +18,30 @@ namespace VisualVideoEditor_Project
 
         private void metroButtonLogin_Click(object sender, EventArgs e)
         {
-            string userId = metroTextBoxId.Text; // 아이디 입력 필드
+            string userId = metroTextBoxId.Text.Trim(); // 아이디 입력 필드
             string password = metroTextBoxPassword.Text; // 패스워드 입력 필드
 
-            // 사용자 인증 로직
-            if (IsLoginValid(userId, password))
+            // OQCore 공통 인증 서비스로 다중 계정 및 SHA-256 해시 검증
+            var auth = userInfo.Authenticate(userId, password);
+            if (auth.Success && auth.Account != null)
             {
-                // 사용자 정보를 기반으로 AccountUser 객체 생성
                 AccountUser loggedInUser = new AccountUser
                 {
-                    Username = userInfo.Username, // 로드한 사용자 이름 가져오기
-                    UserId = userId, // 사용자 ID
-                    Password = password // 패스워드
+                    Username = auth.Account.Username,
+                    UserId = auth.Account.UserId,
+                    Password = string.Empty
                 };
 
-                MessageBox.Show("로그인 성공!");
+                MessageBox.Show($"환영합니다, {loggedInUser.Username}님!", "로그인 성공", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                // MainForm으로 이동
-                MainForm mainForm = new MainForm(loggedInUser, this); // AccountUser 객체와 로그인 폼 인스턴스를 전달
-                mainForm.Show(); // MainForm을 표시
-                this.Hide(); // 현재 로그인 폼 숨기기
+                MainForm mainForm = new MainForm(loggedInUser, this);
+                mainForm.Show();
+                this.Hide();
             }
             else
             {
-                MessageBox.Show("로그인 정보가 잘못되었습니다.");
+                MessageBox.Show(auth.Message, "로그인 실패", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-        }
-
-        private bool IsLoginValid(string userId, string password)
-        {
-            // 최신 저장된 사용자 정보를 다시 로드하여 비교 (회원가입 직후 반영)
-            userInfo.LoadUserInfo();
-            return !string.IsNullOrEmpty(userId) && userId == userInfo.UserId && password == userInfo.Password;
         }
 
         private void metroButtonCreateAccount_Click(object sender, EventArgs e)

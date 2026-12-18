@@ -31,14 +31,19 @@ public partial class MainWindow : Window
         KeyDown += OnWindowKeyDown;
     }
 
-    private void OnWindowOpened(object? sender, EventArgs e)
+    private async void OnWindowOpened(object? sender, EventArgs e)
     {
         InitializeVlc();
         BindViewModelEvents();
 
-        _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _progressTimer.Tick += OnProgressTimerTick;
         _progressTimer.Start();
+
+        if (ViewModel is not null && !string.IsNullOrWhiteSpace(ViewModel.PendingStartupMediaPath))
+        {
+            await ViewModel.ImportMediaFileAsync(ViewModel.PendingStartupMediaPath);
+        }
     }
 
     private void InitializeVlc()
@@ -115,8 +120,10 @@ public partial class MainWindow : Window
 
     private void OnProgressTimerTick(object? sender, EventArgs e)
     {
-        if (_mediaPlayer is null || ViewModel is null) return;
-        if (_mediaPlayer.Media is null) return;
+        if (ViewModel is null) return;
+        ViewModel.UpdateClock();
+
+        if (_mediaPlayer is null || _mediaPlayer.Media is null) return;
 
         double currentSeconds = Math.Max(0, _mediaPlayer.Time / 1000.0);
         double durationSeconds = Math.Max(0, _mediaPlayer.Length / 1000.0);
@@ -134,7 +141,7 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (ViewModel is null) return;
+        if (ViewModel is null || !ViewModel.IsAuthenticated) return;
         if (FocusManager?.GetFocusedElement() is TextBox) return;
 
         switch (e.Key)
