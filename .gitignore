@@ -1,0 +1,9 @@
+.vs/
+bin/
+obj/
+packages/
+*.user
+*.suo
+*.cache
+favorites.txt
+userInfo.txt
